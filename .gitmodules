@@ -1,0 +1,6 @@
+[submodule "mobilerun"]
+	path = mobilerun
+	url = https://github.com/droidrun/mobilerun.git
+[submodule "mobilerun-portal"]
+	path = mobilerun-portal
+	url = https://github.com/droidrun/mobilerun-portal.git

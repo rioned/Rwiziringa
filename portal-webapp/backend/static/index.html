@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal — Remote Device Manager</title>
+  <link rel="stylesheet" href="/static/style.css">
+<base target="_blank">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <span class="brand-name">Portal</span>
+      <span class="brand-sub">Device Manager</span>
+    </div>
+    <div class="header-status">
+      <span id="status-indicator" class="status-badge offline">Disconnected</span>
+    </div>
+  </header>
+
+  <!-- Body -->
+  <div class="app-body">
+
+    <!-- Left Sidebar: Devices -->
+    <aside class="sidebar sidebar-left">
+      <div class="sidebar-header">
+        <h2>Devices</h2>
+        <button id="refresh-devices" class="btn btn-sm btn-icon" title="Refresh">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-8-8"/><path d="M20 4v8h-8"/></svg>
+        </button>
+      </div>
+      <div class="sidebar-actions">
+        <button id="connect-all" class="btn btn-primary btn-sm">Connect All</button>
+        <button id="disconnect-all" class="btn btn-sm">Disconnect All</button>
+        <label class="auto-connect-label" title="Automatically connect new devices">
+          <input type="checkbox" id="auto-connect"> Auto-connect
+        </label>
+      </div>
+      <div class="device-list" id="device-list">
+        <div class="empty-state"><p>Scanning for ADB devices...</p></div>
+      </div>
+      <div class="sidebar-footer">
+        <span id="device-count">0 devices</span>
+      </div>
+    </aside>
+
+    <!-- Main: Screen + Controls -->
+    <main class="main">
+      <div class="view-toolbar">
+        <div class="view-info">
+          <span id="active-device-label" class="device-label">No device selected</span>
+        </div>
+        <div class="view-modes">
+          <button id="view-single" class="view-mode active" data-view="single">Single</button>
+          <button id="view-grid" class="view-mode" data-view="grid">Grid</button>
+          <span id="grid-badge" class="badge">0</span>
+          <button id="view-fullscreen" class="view-mode view-fullscreen" title="Fullscreen (F) — connect a device to enable" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+            <span class="fs-label">Fullscreen</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Single View -->
+      <div class="single-view" id="single-view">
+        <div class="screen-stage" id="screen-stage">
+          <img id="live-screen" src="" alt="Device screen">
+          <div class="screen-overlay" id="screen-overlay"></div>
+          <div id="click-ripple" class="click-ripple" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Grid View -->
+      <div class="grid-view" id="grid-view" style="display:none"></div>
+
+      <!-- Controls -->
+      <div class="controls" id="controls">
+        <div class="control-group">
+          <button class="mode-btn active" data-mode="tap" title="Tap mode">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+            Tap
+          </button>
+          <button class="mode-btn" data-mode="swipe" title="Swipe mode">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            Swipe
+          </button>
+        </div>
+        <div class="control-input">
+          <input type="text" id="command-input" placeholder="Type a command...">
+          <span class="target-hint" id="target-hint">Select a device</span>
+          <button id="send-btn" class="btn btn-primary">Send</button>
+          <button id="clear-btn" class="btn">Clear</button>
+        </div>
+        <div class="control-keys">
+          <button class="key-btn" data-button="back" title="Back">⌫</button>
+          <button class="key-btn" data-button="home" title="Home">⌂</button>
+          <button class="key-btn" data-button="menu" title="Menu">☰</button>
+          <button class="key-btn" data-button="enter" title="Enter">↵</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Tabs -->
+    <aside class="sidebar sidebar-right">
+      <div class="tabs">
+        <button class="tab active" data-pane="pane-run">Run</button>
+        <button class="tab" data-pane="pane-tree">Tree</button>
+        <button class="tab" data-pane="pane-apps">Apps</button>
+        <button class="tab" data-pane="pane-events">Events</button>
+        <button class="tab" data-pane="pane-clipboard">Clipboard</button>
+        <button class="tab" data-pane="pane-config">Config</button>
+        <button class="tab" data-pane="pane-logs">Logs</button>
+      </div>
+      <div class="tab-panels">
+
+        <!-- Run -->
+        <div class="tab-pane active" id="pane-run">
+          <div class="run-panel">
+            <textarea id="run-tasks" placeholder="One task per line runs as a routine..."></textarea>
+            <div class="run-hint">Plain-English tasks. Multiple lines run in sequence.</div>
+            <div class="run-target" id="run-target">
+              <span class="run-target-label">Target:</span>
+              <span id="run-target-label-text">No device</span>
+            </div>
+            <div class="run-options">
+              <label><input type="checkbox" id="run-reasoning"> Reasoning</label>
+              <label><input type="checkbox" id="run-vision"> Vision</label>
+              <label>Steps <input type="number" id="run-steps" min="0" max="200" value="0"></label>
+            </div>
+            <div class="run-actions">
+              <button id="run-go" class="btn btn-primary">Run</button>
+              <button id="run-stop" class="btn btn-danger" style="display:none">Stop</button>
+              <button id="run-clear" class="btn">Clear</button>
+            </div>
+            <div class="run-console" id="run-console"></div>
+          </div>
+        </div>
+
+        <!-- Tree -->
+        <div class="tab-pane" id="pane-tree">
+          <div id="tree-root">
+            <div class="empty-state"><p>Select a connected device</p></div>
+          </div>
+        </div>
+
+        <!-- Apps -->
+        <div class="tab-pane" id="pane-apps">
+          <div id="app-grid" class="app-grid"></div>
+        </div>
+
+        <!-- Events -->
+        <div class="tab-pane" id="pane-events">
+          <div class="event-log" id="event-log">
+            <div class="empty-state"><p>Action log will appear here</p></div>
+          </div>
+        </div>
+
+        <!-- Clipboard -->
+        <div class="tab-pane" id="pane-clipboard">
+          <div class="clipboard-panel">
+            <textarea id="clipboard-text" placeholder="Device clipboard content..."></textarea>
+            <div class="clipboard-actions">
+              <button id="clipboard-get" class="btn">Get from device</button>
+              <button id="clipboard-set" class="btn btn-primary">Send to device</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Config -->
+        <div class="tab-pane" id="pane-config">
+          <div class="config-panel">
+            <div id="config-loading" class="empty-state"><p>Loading configuration...</p></div>
+            <div id="config-form" style="display:none">
+
+              <section class="config-section">
+                <h3>LLM Provider</h3>
+                <div class="config-row">
+                  <label>Provider</label>
+                  <select id="cfg-provider" class="cfg-select">
+                    <option value="">-- Select --</option>
+                    <option value="gemini">Gemini</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="ollama">Ollama (local)</option>
+                    <option value="openai_like">OpenAI-compatible</option>
+                    <option value="minimax">MiniMax</option>
+                    <option value="zai">Z.ai</option>
+                  </select>
+                </div>
+                <div class="config-row" id="cfg-model-row" style="display:none">
+                  <label>Model</label>
+                  <select id="cfg-model" class="cfg-select"></select>
+                </div>
+                <div class="config-row" id="cfg-auth-row" style="display:none">
+                  <label>Auth</label>
+                  <select id="cfg-auth-mode" class="cfg-select"></select>
+                </div>
+                <div class="config-row" id="cfg-key-row" style="display:none">
+                  <label>API Key</label>
+                  <input type="password" id="cfg-api-key" class="cfg-input" placeholder="sk-...">
+                </div>
+                <div class="config-row" id="cfg-url-row" style="display:none">
+                  <label>Base URL</label>
+                  <input type="text" id="cfg-base-url" class="cfg-input" placeholder="https://...">
+                </div>
+                <div class="config-actions">
+                  <button id="cfg-save-provider" class="btn btn-primary">Save Provider</button>
+                  <span id="cfg-provider-status" class="cfg-status"></span>
+                </div>
+              </section>
+
+              <section class="config-section">
+                <h3>Agent</h3>
+                <div class="config-row">
+                  <label>Max Steps</label>
+                  <input type="number" id="cfg-max-steps" class="cfg-input" min="1" max="100" style="width:80px">
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-reasoning"> Reasoning</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-streaming"> Streaming</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-vision-executor"> Vision (executor)</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-vision-manager"> Vision (manager)</label>
+                </div>
+              </section>
+
+              <section class="config-section">
+                <h3>Device</h3>
+                <div class="config-row">
+                  <label>Default Serial</label>
+                  <input type="text" id="cfg-serial" class="cfg-input" placeholder="192.168.x.x:port">
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-use-tcp"> Use TCP</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-auto-setup"> Auto-setup Portal</label>
+                </div>
+              </section>
+
+              <section class="config-section">
+                <h3>Logging</h3>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-debug"> Debug logging</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-telemetry"> Telemetry</label>
+                </div>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-trajectory-gifs"> Trajectory GIFs</label>
+                </div>
+                <div class="config-row">
+                  <label>Trajectory Path</label>
+                  <input type="text" id="cfg-trajectory-path" class="cfg-input" placeholder="trajectories">
+                </div>
+              </section>
+
+              <section class="config-section">
+                <h3>Tracing</h3>
+                <div class="config-row config-row--inline">
+                  <label><input type="checkbox" id="cfg-tracing"> Enable tracing</label>
+                </div>
+                <div class="config-row">
+                  <label>Provider</label>
+                  <select id="cfg-tracing-provider" class="cfg-select">
+                    <option value="phoenix">Phoenix</option>
+                    <option value="langfuse">Langfuse</option>
+                  </select>
+                </div>
+                <div class="config-row" id="cfg-langfuse-fields" style="display:none">
+                  <label>Secret Key</label>
+                  <input type="password" id="cfg-langfuse-secret" class="cfg-input" placeholder="sk-lf-...">
+                </div>
+                <div class="config-row">
+                  <label>Public Key</label>
+                  <input type="text" id="cfg-langfuse-public" class="cfg-input" placeholder="pk-lf-...">
+                </div>
+                <div class="config-row">
+                  <label>Host</label>
+                  <input type="text" id="cfg-langfuse-host" class="cfg-input" placeholder="https://...">
+                </div>
+              </section>
+
+              <div class="config-actions" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+                <button id="cfg-save-all" class="btn btn-primary">Save All</button>
+                <button id="cfg-refresh" class="btn">Reload</button>
+                <span id="cfg-global-status" class="cfg-status"></span>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs -->
+        <div class="tab-pane" id="pane-logs">
+          <div class="logs-panel">
+            <div class="logs-toolbar">
+              <div class="logs-filters">
+                <select id="logs-category" class="logs-filter">
+                  <option value="">All categories</option>
+                </select>
+                <select id="logs-level" class="logs-filter">
+                  <option value="">All levels</option>
+                  <option value="ERROR">ERROR</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="INFO">INFO</option>
+                  <option value="DEBUG">DEBUG</option>
+                </select>
+                <button id="logs-clear" class="btn btn-sm">Clear</button>
+                <span class="logs-count" id="logs-count">0 entries</span>
+              </div>
+            </div>
+            <div class="logs-scroll" id="logs-scroll">
+              <div class="empty-state" style="padding:20px"><p>No log entries yet.</p></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <span id="footer-model">--</span>
+    <span id="footer-android">--</span>
+    <span id="footer-portal">--</span>
+    <span class="footer-version">Portal v1.0</span>
+  </footer>
+
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# All-in-one Mobilerun stack (portal-webapp + mobilerun CLI + adb).
+#
+#   docker compose up -d --build      # build & run the web UI  → http://localhost:3080
+#   docker compose run --rm mobilerun mobilerun devices
+#
+services:
+  mobilerun:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mobilerun-allinone:latest
+    container_name: mobilerun
+
+    # Host networking is the simplest way to reach ADB devices on your LAN
+    # (wireless phones at ip:port) and to expose the UI on host :3080.
+    # NOTE: the container runs its own adb server; if the host also runs one,
+    # either stop the host server or switch to the "ports" mapping below and
+    # point ADB_SERVER_SOCKET at the host.
+    network_mode: host
+
+    environment:
+      PORT: "3080"
+      LOG_LEVEL: info
+      # Auto-attach wireless devices on boot (comma/space separated ip:port):
+      # ADB_CONNECT: "192.168.0.120:43761"
+
+    volumes:
+      # LLM provider config + OAuth credentials (kept out of the image).
+      - ${HOME}/.config/droidrun:/root/.config/droidrun
+      # Uncomment to control USB devices from inside the container:
+      # - /dev/bus/usb:/dev/bus/usb
+
+    # Uncomment for USB device passthrough (with the /dev/bus/usb mount above):
+    # privileged: true
+
+    restart: unless-stopped
+
+    # --- Alternative to host networking (bridge + published port) -----------
+    # Comment out `network_mode: host` above and uncomment these to instead
+    # publish just the UI port and talk to a host-side adb server:
+    # ports:
+    #   - "3080:3080"
+    # environment:
+    #   ADB_SERVER_SOCKET: "tcp:host.docker.internal:5037"
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"

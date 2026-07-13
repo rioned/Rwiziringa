@@ -1,0 +1,54 @@
+# Local tooling
+.claude/
+.playwright-cli/
+.idea/
+.vscode/
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+**/credentials
+**/config.yaml
+*.pem
+*.key
+
+# Python environments and caches
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.coverage
+htmlcov/
+
+# Build products
+**/build/
+**/dist/
+*.spec
+*.apk
+*.aab
+*.apks
+
+# Runtime state
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite3
+*.log
+*.pid
+*.tmp
+*.bak
+
+# Android / Gradle
+**/.gradle/
+**/.cxx/
+**/local.properties
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
